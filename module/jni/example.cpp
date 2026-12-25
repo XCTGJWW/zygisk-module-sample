@@ -1,25 +1,30 @@
-#include <android/log.h>
-#include "zygisk.hpp"
+name: Build Zygisk Module
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
 
-#define LOG_TAG "hide-loop"
-#define LOGD(...) __android_log_print(ANDROID_LOG_DEBUG, LOG_TAG, __VA_ARGS__)
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
-class MyMod : public zygisk::ModuleBase {
-public:
-    void onLoad(zygisk::Api *api, JNIEnv *env) override {
-        this->api = api;
-        this->env = env;
-    }
+      - name: Setup NDK
+        uses: nttld/setup-ndk@v1
+        with:
+          ndk-version: r27c
 
-    void preAppSpecialize(zygisk::AppSpecializeArgs *args) override {
-        LOGD("preAppSpecialize run");
-        api->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
-        // 后面你把 unmount 代码写在这里
-    }
+      - name: Build
+        run: |
+          cd module
+          ndk-build
 
-private:
-    zygisk::Api *api{};
-    JNIEnv *env{};
-};
-
-REGISTER_ZYGISK_MODULE(MyMod)
+      - name: Upload zip
+        uses: actions/upload-artifact@v4
+        with:
+          name: zygisk-module
+          path: module/dist/
