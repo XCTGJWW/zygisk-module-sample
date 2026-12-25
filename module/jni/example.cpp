@@ -1,30 +1,25 @@
-name: Build Zygisk Module
-on:
-  push:
-    branches: [ main ]
-  workflow_dispatch:
+#include <sys/types.h>
+#include <android/log.h>
+#include "zygisk.hpp"
 
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
+#define LOG_TAG "hide-loop"
+#define LOGD(...) __android_log_print(ANDROID_LOG_DEBUG, LOG_TAG, __VA_ARGS__)
 
-      - name: Setup NDK
-        uses: nttld/setup-ndk@v1
-        with:
-          ndk-version: r27c
+class MyMod : public zygisk::ModuleBase {
+public:
+    void onLoad(zygisk::Api *api, JNIEnv *env) override {
+        this->api = api;
+        this->env = env;
+    }
 
-      - name: Build
-        run: |
-          cd module
-          ndk-build
+    void preAppSpecialize(zygisk::AppSpecializeArgs *args) override {
+        LOGD("preAppSpecialize run");
+        api->setOption(zygisk::Option::DLCLOSE_MODULE_LIBRARY);
+    }
 
-      - name: Upload zip
-        uses: actions/upload-artifact@v4
-        with:
-          name: zygisk-module
-          path: module/dist/
+private:
+    zygisk::Api *api{};
+    JNIEnv *env{};
+};
+
+REGISTER_ZYGISK_MODULE(MyMod)
